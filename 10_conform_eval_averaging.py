@@ -1,16 +1,20 @@
+#!/work3/s264025/ex_3/dtu-cyp-project/.venv/bin/python
 from pathlib import Path
 import pandas as pd
 from finetune import predict
 import numpy as np
 import hydra
 import torch
+from models import MODELS
+from prepare_data import REG
 
 best_conf = Path('/work3/s264025/ex_3/dtu-cyp-project/runs/regression/atom_jepa/2026-12-01_20-18-20')
 big_file = torch.load(best_conf/'best.pt')
-model = MODELS['atom_jepa'](pd.Series(big_file['config']['model']),pd.Series(big_file['config']['readout']))
+model = MODELS['atom_jepa'](pd.Series(big_file['config']['model']),pd.Series(big_file['config']['readout']),4,Path('data'),'cuda')
 model.load_state_dict(big_file['model'])
-valid = pd.read_csv("data/regression/val")
+valid = pd.read_csv("data/regression/val.csv")
 mean = big_file['mean'].to('cuda')
+std = big_file['std'].to('cuda')
 
 
 preds = []
@@ -19,9 +23,9 @@ for i in range(10):
     pred = predict(model,model.loader(valid,REG,32),'regression',mean,std)
     preds.append(pred)
 
-average = (preds).sum()/10
+average = sum(preds)/10
 for i in range(4):
     old = (np.nanmean(abs(valid[REG[i]] - preds[0][:,i])))
-    new = (np.nanmean(abs(valid[REG[i]] - average[0][:,i])))
-    print("old value with one conformer:"+old)
-    print("new value with 10 conformer average")
+    new = (np.nanmean(abs(valid[REG[i]] - average[:,i])))
+    print("old value with one conformer:",old)
+    print("new value with 10 conformer average",new)

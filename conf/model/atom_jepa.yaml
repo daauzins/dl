@@ -11,7 +11,8 @@ model:
   freeze_encoder: false   # true trains only the readout head
   encoder_lr: 1.0e-5
   readout_lr: 1.0e-3
-  l2sp: True
+  l2sp: true
+  all_conf: false
 
 
 train:

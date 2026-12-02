@@ -1,4 +1,3 @@
-#!/work3/s264025/ex_3/dtu-cyp-project/.venv/bin/python
 #!/bin/bash
 #BSUB -q gpuv100
 #BSUB -J 10_conf_averaging
@@ -11,6 +10,6 @@
 #BSUB -e outputs/eval_%J.err
 
 
-
+cd /work3/s264025/ex_3/dtu-cyp-project
 chmod +x 10_conform_eval_averaging.py
 ./10_conform_eval_averaging.py
