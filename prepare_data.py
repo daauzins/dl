@@ -24,15 +24,13 @@ TASK_LABELS = {'regression': REG, 'classification': CLS}
 
 
 def conformer(job):
-    key, smiles, folder, seed = job
-    path = Path(folder) / f'{key}.npz'
-    if path.exists():
-        return key, ''
+    key, smiles, out, seed = job
     try:
         # Use the original SMILES and the upstream defaults, without retries or centering.
-        sample = smiles_to_samples(smiles, num_conformers=1, seed=seed, mmff_max_iters=500)[0]
-        np.savez_compressed(path, z=sample['atomic_numbers'].numpy(),
-                            pos=sample['node_coordinates'].numpy())
+        sample = smiles_to_samples(smiles, num_conformers=10, seed=seed, mmff_max_iters=500)
+        for i in range(10):    
+            path = f'/work3/s264025/ex_3/dtu-cyp-project/10_conformers/{i}/{key}.npz'
+            np.savez_compressed(path, z=sample[i]['atomic_numbers'].numpy(),pos=sample[i]['node_coordinates'].numpy())
         return key, ''
     except Exception as exc:
         return key, str(exc)
@@ -126,6 +124,8 @@ def main():
     frame['key'] = frame.SMILES.map(lambda s: hashlib.sha256(s.encode()).hexdigest())
     folder = args.out / 'conformers'
     folder.mkdir(exist_ok=True)
+    for i in range(10):
+        Path(f'/work3/s264025/ex_3/dtu-cyp-project/10_conformers/{i}').mkdir()
     unique = frame.drop_duplicates('key')
     work = [(r.key, r.SMILES, str(folder), args.seed) for r in unique.itertuples()]
     results = []
