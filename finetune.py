@@ -108,7 +108,7 @@ def train_torch(cfg, train, val, targets, task, data, out):
                 continue
             if not torch.isfinite(loss):
                 raise RuntimeError('Nonfinite training loss')
-            if cfg.model.l2sp:
+            if cfg.model.get('l2sp') and hasattr(model,'l2sp') :
                 loss = loss + model.l2sp()
             optimizer.zero_grad(set_to_none=True)
             loss.backward()
@@ -172,8 +172,7 @@ def main(cfg):
             if train[t].nunique() != 2 or val[t].nunique() != 2:
                 raise ValueError(f'{t} needs both classes in train and validation; revise split')
     config = cfg_dict(cfg)
-    packages = ['torch', 'atom-jepa', 'rdkit', 'numpy', 'pandas', 'scikit-learn', 'hydra-core',
-                'descriptastorus', 'lightgbm']
+    packages = ['torch', 'atom-jepa', 'rdkit', 'numpy', 'pandas', 'scikit-learn', 'hydra-core', 'lightgbm']
     config.update(targets=targets, output_dir=str(out),
                   versions={k: importlib.metadata.version(k) for k in packages},
                   preparation=json.loads((data / 'manifest.json').read_text()),

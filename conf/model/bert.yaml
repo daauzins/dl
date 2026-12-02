@@ -1,0 +1,19 @@
+# @package _global_
+# Pretrained bert, 
+defaults:
+  - override /readout: mlp
+
+model:
+  name: bert
+  type: features
+  featurizers: [bert]
+  readout_lr: 1.0e-3
+  feature_workers: 1
+  scaling: none
+
+
+train:
+  epochs: 200
+  batch_size: 8
+  weight_decay: 1.0e-4
+  grad_clip: 1.0

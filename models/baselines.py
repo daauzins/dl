@@ -17,10 +17,21 @@ from rdkit import Chem
 from rdkit.Chem import rdFingerprintGenerator
 from sklearn.preprocessing import QuantileTransformer
 from models.readouts import build_readout
+from transformers import AutoTokenizer, AutoModel #RobertaForregression didnt want to work
 
+tokenizer = AutoTokenizer.from_pretrained("DeepChem/ChemBERTa-5M-MTR")
+model = AutoModel.from_pretrained("DeepChem/ChemBERTa-5M-MTR")
 _RDKIT_2D = None
 
+def chembert(smiles):
+    mol = tokenizer(smiles,return_tensors='pt')
+    model.eval()
+    with torch.no_grad():
+        output = model(**mol)
+    return output.last_hidden_state[0,0].numpy().astype(np.float32)
 
+    
+#strings to numbers = n_bits
 def morgan(smiles, radius=2, n_bits=1024, use_counts=True):
     mol = Chem.MolFromSmiles(smiles)
     if mol is None:
@@ -29,7 +40,7 @@ def morgan(smiles, radius=2, n_bits=1024, use_counts=True):
     fp = gen.GetCountFingerprintAsNumPy(mol) if use_counts else gen.GetFingerprintAsNumPy(mol)
     return fp.astype(np.float32)
 
-
+#smiles - 200 numbers
 def rdkit(smiles):
     """The 200 CDF-normalized RDKit 2D descriptors from descriptastorus, in [0, 1]."""
     global _RDKIT_2D
@@ -43,9 +54,9 @@ def rdkit(smiles):
     return np.nan_to_num(x, nan=0., posinf=1., neginf=0.)
 
 
-FEATURIZERS = {'morgan': morgan, 'rdkit': rdkit}
+FEATURIZERS = {'morgan': morgan, 'rdkit': rdkit, 'bert':chembert}
 
-
+#loads stuff .npz
 def load_features(frame, name, kwargs, folder, workers):
     """Features for each row of frame, cached per featurizer setting in folder."""
     tag = hashlib.sha256(json.dumps([name, kwargs], sort_keys=True).encode()).hexdigest()[:10]
@@ -58,16 +69,24 @@ def load_features(frame, name, kwargs, folder, workers):
     todo = todo[~todo.key.isin(cache.keys())]
     if len(todo):
         print(f'Computing {name} features for {len(todo)} molecules', flush=True)
-        with ProcessPoolExecutor(workers) as pool:
-            cache.update(zip(todo.key, pool.map(partial(FEATURIZERS[name], **kwargs),
-                                                todo.SMILES, chunksize=32)))
+        if workers ==1:
+            vectors = []
+            for i, smiles in enumerate(todo.SMILES):
+                vectors.append(FEATURIZERS[name](smiles,**kwargs))
+                if i % 200 ==0:
+                    print(i,len(todo),flush=True)
+            cache.update(zip(todo.key,vectors))
+        else:
+            with ProcessPoolExecutor(workers) as pool:
+                cache.update(zip(todo.key, pool.map(partial(FEATURIZERS[name], **kwargs),
+                                                    todo.SMILES, chunksize=32)))
         folder.mkdir(exist_ok=True)
         tmp = path.with_suffix(f'.{os.getpid()}.npz')
         np.savez_compressed(tmp, keys=np.array(list(cache)), X=np.stack(list(cache.values())))
         tmp.replace(path)
     return np.stack([cache[k] for k in frame.key])
 
-
+#data in memory?
 class Features(Dataset):
     def __init__(self, X, y):
         self.X, self.y = torch.tensor(X, dtype=torch.float32), torch.tensor(y)
@@ -80,7 +99,7 @@ class Features(Dataset):
 
 
 class FeatureModel(nn.Module):
-    def __init__(self, cfg, readout, n_targets, data_dir, device):
+    def __init__(self, cfg, readout, n_targets, data_dir, device):#makes the model
         super().__init__()
         self.cfg, self.folder = cfg, data_dir / 'features'
         self.kwargs = {n: OmegaConf.to_container(cfg[n]) if n in cfg else {} for n in cfg.featurizers}
@@ -91,12 +110,12 @@ class FeatureModel(nn.Module):
     @property
     def device(self):
         return next(self.parameters()).device
-
+    #loads dataa?
     def features(self, frame):
         return np.concatenate([load_features(frame, n, self.kwargs[n], self.folder,
                                              self.cfg.feature_workers)
                                for n in self.cfg.featurizers], axis=1)
-
+    #if quantile then trains
     def fit_preprocessing(self, train):
         if self.cfg.scaling == 'quantile':
             X = self.features(train)
@@ -104,14 +123,14 @@ class FeatureModel(nn.Module):
                                               random_state=0).fit(X)
         elif self.cfg.scaling != 'none':
             raise ValueError(f'Unknown scaling {self.cfg.scaling!r}')
-
+    #dataloader!
     def loader(self, frame, targets, batch_size, shuffle=False):
         X = self.features(frame)
         if self.scaler is not None:
             X = self.scaler.transform(X)
         y = frame.reindex(columns=targets).to_numpy(dtype=np.float32)
         return DataLoader(Features(X, y), batch_size=batch_size, shuffle=shuffle)
-
+    #?
     def param_groups(self):
         return [{'params': list(self.parameters()), 'lr': self.cfg.readout_lr}]
 
