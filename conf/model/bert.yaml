@@ -9,11 +9,11 @@ model:
   featurizers: [bert]
   readout_lr: 1.0e-3
   feature_workers: 1
-  scaling: none
+  scaling: quantile
 
 
 train:
-  epochs: 200
+  epochs: 51
   batch_size: 8
   weight_decay: 1.0e-4
   grad_clip: 1.0
