@@ -8,13 +8,13 @@ import torch
 from models import MODELS
 from prepare_data import REG
 
-best_conf = Path('/work3/s264025/ex_3/dtu-cyp-project/runs/regression/atom_jepa/2026-12-01_20-18-20')
-big_file = torch.load(best_conf/'best.pt')
-model = MODELS['atom_jepa'](pd.Series(big_file['config']['model']),pd.Series(big_file['config']['readout']),4,Path('data'),'cuda')
+best_conf = Path('/work3/s264025/ex_3/dtu-cyp-project/runs/regression/atom_jepa/2026-12-04_06-57-59_best')
+big_file = torch.load(best_conf/'best.pt',map_location='cpu')
+model = MODELS['atom_jepa'](pd.Series(big_file['config']['model']),pd.Series(big_file['config']['readout']),4,Path('data'),'cpu')
 model.load_state_dict(big_file['model'])
 valid = pd.read_csv("data/regression/val.csv")
-mean = big_file['mean'].to('cuda')
-std = big_file['std'].to('cuda')
+mean = big_file['mean'].to('cpu')
+std = big_file['std'].to('cpu')
 
 
 preds = []
