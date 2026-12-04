@@ -108,7 +108,7 @@ def train_torch(cfg, train, val, targets, task, data, out):
                 continue
             if not torch.isfinite(loss):
                 raise RuntimeError('Nonfinite training loss')
-            if cfg.model.l2sp:
+            if cfg.model.get('l2sp',False) and hasattr(model,'l2sp'):
                 loss = loss + model.l2sp()
             optimizer.zero_grad(set_to_none=True)
             loss.backward()

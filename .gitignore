@@ -13,3 +13,6 @@ outputs/
 multirun/
 *.pt
 *.npz
+data
+NONAME_30571850.out
+NONAME_30555868.out

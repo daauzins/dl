@@ -1,6 +1,6 @@
 #!/bin/bash
 #BSUB -q gpuv100
-#BSUB -J cyp_finetune
+#BSUB -J mlp_tune
 #BSUB -n 4
 #BSUB -R "span[hosts=1]"
 #BSUB -R "rusage[mem=8GB]"
@@ -15,7 +15,7 @@ set -euo pipefail
 # MODEL: atom_jepa | morgan_mlp | rdkit_mlp | morgan_rdkit_mlp | morgan_rdkit_lgbm (see conf/model/)
 # TASK: regression | classification
 # OVERRIDES: extra Hydra overrides separated by spaces, e.g. OVERRIDES="train.epochs=50"
-MODEL="${MODEL:-atom_jepa}"
+MODEL="${MODEL:-morgan_rdkit_mlp}"
 TASK="${TASK:-regression}"
 OVERRIDES="${OVERRIDES:-}"
 
